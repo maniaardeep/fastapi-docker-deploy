@@ -33,7 +33,7 @@ app = FastAPI(
     title="My FastAPI Application",
     description="FastAPI Docker CI/CD Demo",
     version="1.0.0",
-    root_path="/gitaction",
+    root_path="/gitaction"
     
 )
 
