@@ -30,11 +30,14 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="User Management API",
-    description="Production-style FastAPI CRUD application",
+    title="My FastAPI Application",
+    description="FastAPI Docker CI/CD Demo",
     version="1.0.0",
-    lifespan=lifespan
+    root_path="/gitaction",
+    root_path_in_servers=False
 )
+
+
 
 
 app.include_router(users.router)
