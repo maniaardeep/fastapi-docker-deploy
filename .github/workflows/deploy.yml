@@ -156,4 +156,4 @@ jobs:
             -o BatchMode=yes \
             -o StrictHostKeyChecking=yes \
             "$SSH_USER@$SSH_HOST" \
-            "curl --fail --silent http://localhost:8000/health"
+            "curl --fail --silent http://localhost:8880/health"
