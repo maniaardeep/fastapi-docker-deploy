@@ -1,62 +1,84 @@
-
 from fastapi import FastAPI
-from datetime import datetime
+from fastapi import Request
+from fastapi.responses import JSONResponse
+from datetime import datetime, timezone
+from contextlib import asynccontextmanager
+import logging
+
+from app.database import Base, engine
+from app.routers import users
+
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(levelname)s - %(message)s"
+)
+
+logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+
+    logger.info("Starting FastAPI application")
+
+    Base.metadata.create_all(bind=engine)
+
+    yield
+
+    logger.info("Shutting down FastAPI application")
+
 
 app = FastAPI(
-    title="My FastAPI Application",
-    description="FastAPI Docker CI/CD Demo",
-    version="1.0.0"
+    title="User Management API",
+    description="Production-style FastAPI CRUD application",
+    version="1.0.0",
+    lifespan=lifespan
 )
+
+
+app.include_router(users.router)
 
 
 @app.get("/")
 def home():
+
     return {
-        "message": "FastAPI Application Running!",
-        "status": "success"
+        "message": "Welcome to User Management API",
+        "status": "success",
+        "version": "1.0.0"
     }
 
 
 @app.get("/health")
 def health():
+
     return {
         "status": "healthy",
-        "timestamp": datetime.now().isoformat()
+        "timestamp": datetime.now(timezone.utc).isoformat()
     }
 
 
-@app.get("/users/{user_id}")
-def get_user(user_id: int):
-    return {
-        "user_id": user_id,
-        "name": "Pradeep"
-    }
-
-@app.get("/version")
+@app.get("/api/version")
 def version():
+
     return {
-        "version": "2.0",
-        "deployment": "GitHub Actions"
+        "version": app.version,
+        "deployment": "Docker + GitHub Actions"
     }
 
 
-@app.get("/version2")
-def version2():
-    return {
-        "version": "2.0",
-        "deployment": "GitHub Actions"
-    }
+@app.exception_handler(Exception)
+async def global_exception_handler(
+    request: Request,
+    exc: Exception
+):
 
-@app.get("/version3")
-def version3():
-    return {
-        "version": "2.0",
-        "deployment": "GitHub Actions"
-    }
+    logger.exception("Unhandled application error")
 
-@app.get("/version7")
-def version7():
-    return {
-        "version": "2.0",
-        "deployment": "GitHub Actions"
-    }
+    return JSONResponse(
+        status_code=500,
+        content={
+            "message": "Internal server error"
+        }
+    )
