@@ -31,3 +31,10 @@ def get_user(user_id: int):
         "user_id": user_id,
         "name": "Pradeep"
     }
+
+@app.get("/version")
+def version():
+    return {
+        "version": "2.0",
+        "deployment": "GitHub Actions"
+    }
