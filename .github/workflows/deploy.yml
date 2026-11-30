@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+
   workflow_dispatch:
 
 permissions:
@@ -14,9 +15,11 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      # 1. Checkout Repository
       - name: Checkout Code
         uses: actions/checkout@v6
 
+      # 2. Configure SSH
       - name: Configure SSH
         shell: bash
         env:
@@ -25,8 +28,8 @@ jobs:
         run: |
           set -euo pipefail
 
-          : "${SSH_PRIVATE_KEY:?Add the SSH_PRIVATE_KEY secret}"
-          : "${SSH_KNOWN_HOSTS:?Add the SSH_KNOWN_HOSTS secret}"
+          : "${SSH_PRIVATE_KEY:?Missing SSH_PRIVATE_KEY secret}"
+          : "${SSH_KNOWN_HOSTS:?Missing SSH_KNOWN_HOSTS secret}"
 
           mkdir -p ~/.ssh
           chmod 700 ~/.ssh
@@ -37,7 +40,8 @@ jobs:
           printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/known_hosts
 
-      - name: Copy Files to VPS
+      # 3. Test SSH Connection
+      - name: Test SSH Connection
         shell: bash
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
@@ -46,9 +50,28 @@ jobs:
         run: |
           set -euo pipefail
 
-          : "${SSH_HOST:?Add the SSH_HOST secret}"
-          : "${SSH_USER:?Add the SSH_USER secret}"
-          : "${SSH_PORT:?Add the SSH_PORT secret}"
+          : "${SSH_HOST:?Missing SSH_HOST}"
+          : "${SSH_USER:?Missing SSH_USER}"
+          : "${SSH_PORT:?Missing SSH_PORT}"
+
+          ssh \
+            -i ~/.ssh/id_ed25519 \
+            -p "$SSH_PORT" \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            "$SSH_USER@$SSH_HOST" \
+            "echo SSH connection successful"
+
+      # 4. Create VPS Directory
+      - name: Create VPS Directory
+        shell: bash
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+        run: |
+          set -euo pipefail
 
           ssh \
             -i ~/.ssh/id_ed25519 \
@@ -59,6 +82,16 @@ jobs:
             "$SSH_USER@$SSH_HOST" \
             "mkdir -p /var/www/html/pradexa"
 
+      # 5. Copy Project Files
+      - name: Copy Files to VPS
+        shell: bash
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+        run: |
+          set -euo pipefail
+
           scp \
             -i ~/.ssh/id_ed25519 \
             -P "$SSH_PORT" \
@@ -68,6 +101,7 @@ jobs:
             -r app requirements.txt Dockerfile docker-compose.yml .dockerignore \
             "$SSH_USER@$SSH_HOST:/var/www/html/pradexa/"
 
+      # 6. Build and Deploy Docker
       - name: Deploy Docker Container
         shell: bash
         env:
@@ -86,6 +120,7 @@ jobs:
             "$SSH_USER@$SSH_HOST" \
             "cd /var/www/html/pradexa && docker compose up -d --build"
 
+      # 7. Verify Docker Container
       - name: Check Deployment
         shell: bash
         env:
@@ -103,3 +138,22 @@ jobs:
             -o StrictHostKeyChecking=yes \
             "$SSH_USER@$SSH_HOST" \
             "cd /var/www/html/pradexa && docker compose ps"
+
+      # 8. API Health Check
+      - name: API Health Check
+        shell: bash
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+        run: |
+          set -euo pipefail
+
+          ssh \
+            -i ~/.ssh/id_ed25519 \
+            -p "$SSH_PORT" \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            "$SSH_USER@$SSH_HOST" \
+            "curl --fail --silent http://localhost:8000/health"
