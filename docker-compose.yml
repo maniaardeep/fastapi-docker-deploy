@@ -1,0 +1,12 @@
+
+services:
+  fastapi:
+    build: .
+    container_name: fastapi-app
+    restart: unless-stopped
+
+    ports:
+      - "8880:8880"
+
+    environment:
+      - PYTHONUNBUFFERED=1
