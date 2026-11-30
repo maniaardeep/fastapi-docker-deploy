@@ -38,3 +38,11 @@ def version():
         "version": "2.0",
         "deployment": "GitHub Actions"
     }
+
+
+@app.get("/version2")
+def version2():
+    return {
+        "version": "2.0",
+        "deployment": "GitHub Actions"
+    }
